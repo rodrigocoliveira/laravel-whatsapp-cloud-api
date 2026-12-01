@@ -12,6 +12,7 @@ use Multek\LaravelWhatsAppCloud\Contracts\MediaStorageInterface;
 use Multek\LaravelWhatsAppCloud\Exceptions\MediaDownloadException;
 use Multek\LaravelWhatsAppCloud\Models\WhatsAppMessage;
 use Multek\LaravelWhatsAppCloud\Models\WhatsAppPhone;
+use Multek\LaravelWhatsAppCloud\Support\MediaResponse;
 
 class MediaService implements MediaStorageInterface
 {
@@ -66,7 +67,14 @@ class MediaService implements MediaStorageInterface
         $basePath = config('whatsapp.media.storage_path', 'whatsapp/media');
         $path = $basePath.'/'.date('Y/m/d').'/'.Str::uuid()->toString().'.'.$this->getExtensionFromMimeType($mimeType);
 
-        Storage::disk($disk)->put($path, $contents);
+        // Cloud adapters otherwise sniff the contents, so a contact's HTML would be stored as text/html
+        // and served as a page by any disk URL. `mimetype`/`ContentType` is S3, `metadata` is GCS.
+        $type = MediaResponse::inlineType($mimeType) ?? 'application/octet-stream';
+        Storage::disk($disk)->put($path, $contents, [
+            'mimetype' => $type,
+            'ContentType' => $type,
+            'metadata' => ['contentType' => $type],
+        ]);
 
         return ['disk' => $disk, 'path' => $path];
     }

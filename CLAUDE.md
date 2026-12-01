@@ -76,6 +76,7 @@ tests/                        # Pest test suite
 | `WhatsAppClient` | HTTP client for Meta's Graph API |
 | `WebhookProcessor` | Parses webhooks, orchestrates message processing |
 | `MediaService` | Downloads and stores media files |
+| `MediaResponse` | Serves stored media to browsers without XSS (inline allowlist, CSP, ranges) |
 | `TranscriptionService` | Audio-to-text via OpenAI Whisper |
 | `MessageBuilder` | Fluent API for constructing outbound messages |
 | `PricingCalculator` | Maps Meta billing category + recipient country to a per-message rate; the result is frozen in `whatsapp_messages.cost` when the pricing webhook arrives |
@@ -258,11 +259,20 @@ public function handle(IncomingMessageContext $context): void
     foreach ($context->getMedia() as $message) {
         $path = $message->local_media_path;
         $disk = $message->local_media_disk;
-        $url = Storage::disk($disk)->url($path);
+        $bytes = Storage::disk($disk)->get($path);
         // Process media...
     }
 }
 ```
+
+### Serving Media to a Browser
+
+Inbound `media_mime_type` is chosen by the contact, so never hand out `Storage::url()` or stream
+it with that Content-Type: a `text/html` document would run on the app's origin. Use
+`$message->mediaResponse($request)` (`Support\MediaResponse`) behind the app's own route and
+authorization: allowlisted types inline, the rest as attachment, script-blocking CSP, `nosniff`,
+single byte ranges. `MediaService::store` also pins the stored Content-Type so cloud disks don't
+sniff HTML.
 
 ## Debugging Tips
 
