@@ -6,6 +6,7 @@ namespace Multek\LaravelWhatsAppCloud\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Multek\LaravelWhatsAppCloud\DTOs\MessageContent\AudioContent;
@@ -26,8 +27,10 @@ use Multek\LaravelWhatsAppCloud\DTOs\MessageContent\VideoContent;
 use Multek\LaravelWhatsAppCloud\Events\MessageReady;
 use Multek\LaravelWhatsAppCloud\Jobs\WhatsAppTranscribeAudio;
 use Multek\LaravelWhatsAppCloud\Models\Relations\RepliedToMessage;
+use Multek\LaravelWhatsAppCloud\Support\MediaResponse;
 use Multek\LaravelWhatsAppCloud\Support\PhoneNumberHelper;
 use Multek\LaravelWhatsAppCloud\Support\PricingCalculator;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @property int $id
@@ -516,8 +519,21 @@ class WhatsAppMessage extends Model
     }
 
     /**
+     * Serve the stored media safely: allowlisted types inline, everything else as a download,
+     * always under a script-blocking CSP, with byte-range support. Put it behind your own
+     * route and authorization.
+     */
+    public function mediaResponse(Request $request): Response
+    {
+        return MediaResponse::make($this, $request);
+    }
+
+    /**
      * The media URL, whether it was downloaded locally (inbound) or sent
      * directly by URL (outbound, before any local media_id is assigned).
+     *
+     * For inbound media prefer mediaResponse(): a disk URL serves the file with whatever
+     * content type the storage assigned, on whatever origin the disk lives.
      */
     public function getMediaUrl(): ?string
     {

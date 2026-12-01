@@ -451,6 +451,28 @@ if ($message->reply_to_message_id !== null) {
 }
 ```
 
+### Serving Media
+
+The mime type of inbound media is chosen by the contact: anyone can send a document as
+`text/html` or `image/svg+xml`. Never serve it from a public disk or `Storage::url()`, and never
+stream it with `media_mime_type` as the Content-Type, or that HTML runs on your origin.
+
+Put `mediaResponse()` behind your own route and authorization:
+
+```php
+Route::get('/admin/whatsapp/media/{message}', function (Request $request, WhatsAppMessage $message) {
+    Gate::authorize('view-whatsapp-inbox');
+
+    return $message->mediaResponse($request);
+})->middleware('auth');
+```
+
+It answers 404 when the file is missing, renders `image/jpeg|png|webp|gif`, `video/mp4`,
+`application/pdf` and `audio/*` inline and downloads everything else, always sends
+`Content-Security-Policy: sandbox; default-src 'none'` (without `sandbox` for PDFs, so the browser
+viewer works), `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN`, and honors
+single byte ranges so `<video>`/`<audio>` play and seek in every browser.
+
 ### Receiving WhatsApp Flow Responses
 
 When the user submits a Flow, WhatsApp sends an `nfm_reply` interactive message. The
