@@ -1051,6 +1051,9 @@ php artisan whatsapp:sync-templates
 # Mirror WhatsApp Flows from Meta into whatsapp_flows (same options as sync-templates)
 php artisan whatsapp:sync-flows
 
+# Push the templates and Flows kept in your repo to a phone's business account (see below)
+php artisan whatsapp:publish --phone=support
+
 # Process stale/stuck batches (runs automatically every 5 min)
 php artisan whatsapp:process-stale-batches
 
@@ -1068,6 +1071,33 @@ php artisan whatsapp:flow-key upload --phone=support
 php artisan whatsapp:flow-test send --phone=support --flow-id=123 --to=5511999999999
 php artisan whatsapp:flow-test ping
 ```
+
+`whatsapp:publish` is the opposite of the sync commands: it reads one `.json` per template
+from `resources/whatsapp/templates` and one per Flow from `resources/whatsapp/flows` (both
+paths are in `whatsapp.publish`) and sends them to the business account of `--phone`. The
+file name is the template or Flow name.
+
+- **Templates** hold Meta's create payload (`language`, `category`, `components`...). They are
+  only created: one that already exists in that language is left as it is, because Meta
+  reviews every edit. Give the file its own `"name"` to keep several languages of a template.
+- **Flows** hold the Flow JSON. A new one is created as a draft; an existing draft gets its
+  JSON replaced. A Flow that is no longer a draft (published, deprecated...) is left as it is,
+  because Meta allows no more edits: ship the change under a new name. Flows that declare
+  `data_api_version` also get their endpoint set to `APP_URL` + the webhook path +
+  `whatsapp.flows.endpoint_path`, so a changed URL (ngrok) is one command away; `APP_URL` must
+  be https. The endpoint is never removed: if a Flow stops using one, clear it in WhatsApp
+  Manager. Meta's validation errors for the JSON are printed as warnings.
+
+```bash
+php artisan whatsapp:publish --phone=support --dry-run          # show what would change
+php artisan whatsapp:publish --phone=support --only=order_update --only=checkout
+php artisan whatsapp:publish --phone=support --flow-category=SIGN_UP   # for newly created Flows
+php artisan whatsapp:publish --phone=support --publish-flows    # Meta allows no edits afterwards
+```
+
+What Meta refuses is reported per item without stopping the others, and the command exits
+with failure. It ends by syncing the phone's templates and Flows back from Meta, like
+`whatsapp:sync-templates` and `whatsapp:sync-flows` do.
 
 `whatsapp:flow-test send` delivers a real flow message (in `draft` mode by default, so the
 flow does not need publishing) and prints the wamid Meta returned, or the Graph API error
