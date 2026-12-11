@@ -36,7 +36,7 @@ composer install
 ```
 src/
 ├── Client/                   # WhatsApp API HTTP client
-├── Console/Commands/         # Artisan commands (install, sync-templates)
+├── Console/Commands/         # Artisan commands (install, sync-templates, publish)
 ├── Contracts/                # Interfaces for extensibility
 ├── DTOs/                     # Data transfer objects
 │   └── MessageContent/       # Typed DTOs for each message type (15 types)
@@ -198,6 +198,7 @@ Key configuration options in `config/whatsapp.php`:
 | `flows.handler` | env | Fallback `FlowHandlerInterface` when the synced flow has no `handler` |
 | `flows.single_use` | `true` | Completed flow messages answer 427 |
 | `flows.session_ttl_hours` | `null` | Hours a flow message stays usable |
+| `publish.templates_path` / `publish.flows_path` | `resources/whatsapp/{templates,flows}` | Where `whatsapp:publish` reads the `.json` definitions it pushes to Meta |
 | `media.storage_disk` | `local` | Laravel disk for media storage |
 | `media.storage_path` | `whatsapp/media` | Path on disk |
 | `pricing.currency` | `USD` | Currency of the rate card |

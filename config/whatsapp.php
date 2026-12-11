@@ -69,6 +69,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Publishing (whatsapp:publish)
+    |--------------------------------------------------------------------------
+    | Where the app keeps the definitions it pushes to Meta: one .json per
+    | template (Meta's create payload) or Flow (the Flow JSON), named after it.
+    */
+    'publish' => [
+        // null uses resources/whatsapp/templates and resources/whatsapp/flows
+        'templates_path' => null,
+        'flows_path' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Webhook Configuration
     |--------------------------------------------------------------------------
     */
