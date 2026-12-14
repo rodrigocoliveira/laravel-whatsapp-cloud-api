@@ -692,7 +692,7 @@ class MessageBuilder
             'from' => $this->phone->phone_number,
             'to' => $this->to,
             'content' => $this->buildContentForRecord(),
-            'text_body' => $this->textBody,
+            'text_body' => $this->textBodyForRecord(),
             'status' => WhatsAppMessage::STATUS_PROCESSED,
             'delivery_status' => WhatsAppMessage::DELIVERY_STATUS_SENT,
             'sent_at' => now(),
@@ -713,7 +713,7 @@ class MessageBuilder
             'from' => $this->phone->phone_number,
             'to' => $this->to,
             'content' => $this->buildContentForRecord(),
-            'text_body' => $this->textBody,
+            'text_body' => $this->textBodyForRecord(),
             'status' => WhatsAppMessage::STATUS_RECEIVED,
             'delivery_status' => WhatsAppMessage::DELIVERY_STATUS_QUEUED,
             'template_name' => $this->templateName,
@@ -866,6 +866,17 @@ class MessageBuilder
         return match ($this->messageType) {
             'buttons', 'list', 'cta_url', 'flow' => 'interactive',
             default => $this->messageType ?? 'text',
+        };
+    }
+
+    /**
+     * A caption is the text of a media message, as it is for inbound ones.
+     */
+    protected function textBodyForRecord(): ?string
+    {
+        return match ($this->messageType) {
+            'image', 'video', 'document' => $this->caption,
+            default => $this->textBody,
         };
     }
 
