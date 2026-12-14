@@ -185,7 +185,7 @@ WhatsApp::phone('support')
 WhatsApp::phone('support')
     ->to('+5511999999999')
     ->image('https://example.com/image.jpg')
-    ->caption('Check this out!')
+    ->caption('Check this out!') // stored in text_body, like the caption of received media
     ->send();
 
 // Send a document by URL (or by a media id already uploaded to Meta)

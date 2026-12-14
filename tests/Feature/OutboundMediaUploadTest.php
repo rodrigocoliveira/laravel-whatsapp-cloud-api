@@ -185,3 +185,21 @@ it('still sends media given as a URL without uploading anything', function () {
         ->and($message->local_media_path)->toBeNull()
         ->and($message->getMediaUrl())->toBe('https://example.com/photo.jpg');
 });
+
+it('removes the stored copy when Meta rejects the send', function () {
+    fakeMeta(['*/test_phone_id/messages' => Http::sequence()
+        ->push(['error' => ['message' => 'boom', 'code' => 100]], 400)
+        ->push(['messages' => [['id' => 'wamid.retry']]]),
+    ]);
+
+    $builder = $this->manager->phone('test')->to('+5511999999999')->image(UploadedFile::fake()->image('foto.png'));
+
+    expect(fn () => $builder->send())->toThrow(MessageSendException::class)
+        ->and(Storage::disk('local')->allFiles())->toBe([])
+        ->and(WhatsAppMessage::count())->toBe(0);
+
+    // The same builder can be sent again and keeps its copy this time
+    $message = $builder->send();
+
+    expect(Storage::disk('local')->allFiles())->toBe([$message->local_media_path]);
+});

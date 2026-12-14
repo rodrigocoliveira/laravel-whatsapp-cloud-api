@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Multek\LaravelWhatsAppCloud\Support;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Multek\LaravelWhatsAppCloud\Client\WhatsAppClient;
 use Multek\LaravelWhatsAppCloud\Client\WhatsAppClientInterface;
@@ -19,6 +20,7 @@ use Multek\LaravelWhatsAppCloud\Models\WhatsAppPhone;
 use Multek\LaravelWhatsAppCloud\Services\MediaService;
 use SplFileInfo;
 use Symfony\Component\HttpFoundation\File\File as SymfonyFile;
+use Throwable;
 
 class MessageBuilder
 {
@@ -538,7 +540,13 @@ class MessageBuilder
         $this->applyReplyToClient();
         $this->uploadMediaFile();
 
-        $result = $this->executeApiCall();
+        try {
+            $result = $this->executeApiCall();
+        } catch (Throwable $e) {
+            $this->discardStoredMediaFile();
+
+            throw $e;
+        }
 
         $message = $this->createMessageRecord($result);
         $this->recordFlowSession($message);
@@ -684,7 +692,7 @@ class MessageBuilder
             'from' => $this->phone->phone_number,
             'to' => $this->to,
             'content' => $this->buildContentForRecord(),
-            'text_body' => $this->textBody,
+            'text_body' => $this->textBodyForRecord(),
             'status' => WhatsAppMessage::STATUS_PROCESSED,
             'delivery_status' => WhatsAppMessage::DELIVERY_STATUS_SENT,
             'sent_at' => now(),
@@ -705,7 +713,7 @@ class MessageBuilder
             'from' => $this->phone->phone_number,
             'to' => $this->to,
             'content' => $this->buildContentForRecord(),
-            'text_body' => $this->textBody,
+            'text_body' => $this->textBodyForRecord(),
             'status' => WhatsAppMessage::STATUS_RECEIVED,
             'delivery_status' => WhatsAppMessage::DELIVERY_STATUS_QUEUED,
             'template_name' => $this->templateName,
@@ -818,6 +826,21 @@ class MessageBuilder
         ];
     }
 
+    /**
+     * A rejected send creates no message, so nothing would point at the stored copy.
+     */
+    protected function discardStoredMediaFile(): void
+    {
+        if (! isset($this->mediaAttributes['local_media_path'])) {
+            return;
+        }
+
+        Storage::disk($this->mediaAttributes['local_media_disk'])->delete($this->mediaAttributes['local_media_path']);
+
+        // Sending this builder again stores a fresh copy
+        unset($this->mediaAttributes['local_media_disk'], $this->mediaAttributes['local_media_path']);
+    }
+
     protected function fileMimeType(SplFileInfo $file): string
     {
         $mimeType = $file instanceof SymfonyFile ? $file->getMimeType() : mime_content_type($file->getPathname());
@@ -843,6 +866,17 @@ class MessageBuilder
         return match ($this->messageType) {
             'buttons', 'list', 'cta_url', 'flow' => 'interactive',
             default => $this->messageType ?? 'text',
+        };
+    }
+
+    /**
+     * A caption is the text of a media message, as it is for inbound ones.
+     */
+    protected function textBodyForRecord(): ?string
+    {
+        return match ($this->messageType) {
+            'image', 'video', 'document' => $this->caption,
+            default => $this->textBody,
         };
     }
 
